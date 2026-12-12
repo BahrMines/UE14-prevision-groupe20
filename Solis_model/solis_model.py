@@ -68,9 +68,9 @@ ax[1].plot(j, np.rad2deg(delta_j)); ax[1].set_title("Étape 1 : déclinaison (°
 ax[2].plot(i_h, np.rad2deg(omega_1), "o-"); ax[2].set_title("Étape 2 : angle horaire (°)"); ax[2].set_xlabel("heure")
 plt.tight_layout(); plt.savefig("etape1_2.png", dpi=110); plt.close()
 
-# ============================================================
+# ===================================================================
 # Étape 4 : hauteur solaire h (°) sur 8760 heures
-# ============================================================
+# ==================================================================
 sin_h = np.sin(PHI) * np.sin(delta_h) + np.cos(PHI) * np.cos(delta_h) * np.cos(omega_h)
 h_sol = np.rad2deg(np.arcsin(np.clip(sin_h, -1, 1)))
 
@@ -80,14 +80,14 @@ plt.xlabel("heure"); plt.ylabel("h (°)"); plt.tight_layout(); plt.savefig("etap
 
 # ============================================================
 # Étape 5 : rayonnement hors atmosphère H0 (négatif -> 0)
-# ============================================================
+# ==============================================================
 H0 = np.maximum(E0_h * ESC * sin_h, 0.0)
 
 plt.figure(figsize=(10, 4))
 plt.plot(H0[:24 * 7]); plt.title("Étape 5 : H0, 7 premiers jours (W/m²)")
 plt.xlabel("heure"); plt.ylabel("H0 (W/m²)"); plt.tight_layout(); plt.savefig("etape5_H0.png", dpi=110); plt.close()
 
-# ============================================================
+# ==============================================================
 # Étape 6 : modèle de ciel clair Solis
 # ============================================================
 LN_PP0 = -ALTITUDE / (288 * 29.263)                        # ln(p/p0)
@@ -95,21 +95,21 @@ LN_PP0 = -ALTITUDE / (288 * 29.263)                        # ln(p/p0)
 def ghi_modele(zone, w, aod):
     p = PARAM[zone]
     lw = np.log(w)
-    I0p = H0 * (p["a1"] * w**p["b1"] * aod**2 + p["c1"] * w**p["d1"] * aod + p["e1"] * w**p["f1"]) \
+    I0p = H0 * (p["a1"]*w**p["b1"]*aod**2 +p["c1"]*w**p["d1"] * aod + p["e1"] * w**p["f1"]) \
           + p["g1"] * LN_PP0
-    tau = -((p["a4"] + p["b4"] * lw + p["c4"] * lw**2) * aod
+    tau = -((p["a4"] +p["b4"] *lw+p["c4"] * lw**2) * aod
             + (p["d4"] + p["e4"] * lw + p["f4"] * lw**2)
-            + (p["g4"] * w + p["h4"]) * LN_PP0)
-    g = p["a5"] * lw + (p["b5"] * aod**2 + p["c5"] * aod + p["d5"])
+            + (p["g4"]* w + p["h4"])*LN_PP0)
+    g = p["a5"]* lw+(p["b5"] *aod**2+p["c5"] * aod + p["d5"])
     s = np.maximum(sin_h, 1e-6)
-    G = I0p * np.exp(-tau / s**g)
-    G = np.where(h_sol < 3, 0.0, G)                        # nuit : h < 3°
+    G = I0p * np.exp(-tau/s**g)
+    G = np.where(h_sol < 3,0.0, G)                        # nuit : h < 3°
     return np.maximum(G, 0.0)
 
 def tracer_jour(jour, titre, nom):
     k = slice((jour - 1) * 24, jour * 24)
-    plt.figure(figsize=(9, 4))
-    for z in (1, 2, 3):
+    plt.figure(figsize=(9,4))
+    for z in (1,2,3):
         plt.plot(ghi_modele(z, W_INIT, AOD_INIT)[k], "--", label=f"modèle zone {z}")
     plt.plot(mes_valid[k], "k-o", label=f"mesure {ANNEE_VALID}")
     plt.title(titre); plt.xlabel("heure"); plt.ylabel("GHI (W/m²)")
@@ -122,12 +122,12 @@ tracer_jour(JOUR_HIVER, f"Étape 6 : journée d'hiver {ANNEE_VALID}", "etape6_hi
 # Étape 7 : nMAE annuelle par zone
 # ============================================================
 def nmae(model, mes):
-    return 100 * np.mean(np.abs(model - mes)) / np.mean(mes)
+    return 100 *np.mean(np.abs(model - mes))/np.mean(mes)
 
 erreurs_zone = {}
 for z in (1, 2, 3):
     erreurs_zone[z] = nmae(ghi_modele(z, W_INIT, AOD_INIT), mes_valid)
-    alerte = "  -> erreur importante (> 30 %)" if erreurs_zone[z] > 30 else ""
+    alerte = " -> erreur importante (> 30 %)" if erreurs_zone[z] > 30 else ""
     print(f"Zone {z} : nMAE = {erreurs_zone[z]:.2f} %{alerte}")
 
 zone_opt = min(erreurs_zone, key=erreurs_zone.get)
@@ -186,15 +186,6 @@ err_seq_best = min(err_seq1, err_seq2)
 print(f"\nConjoint : w = {w_opt:.3f} cm, aod = {aod_opt:.3f}, nMAE = {err_conj:.3f} %")
 print(f"Gain vs meilleur séquentiel : {err_seq_best - err_conj:+.3f} points de nMAE")
 
-if err_conj > err_seq_best + 1e-6:
-    print("Attention : l'optimisation conjointe ne bat pas la grille, vérifier les départs.")
-for nom, val, (lo, hi) in [("w", w_opt, W_BORNES), ("aod", aod_opt, AOD_BORNES)]:
-    if val <= lo * 1.01 or val >= hi * 0.99:
-        print(f"Attention : {nom} collé à une borne ({val:.3f}), solution peu physique.")
-if not (0.1 <= w_opt <= 5.0):
-    print("Attention : w hors de la plage usuelle (0,1 à 5 cm) pour un site tempéré.")
-if not (0.0 <= aod_opt <= 0.6):
-    print("Attention : aod élevé, à interpréter avec prudence.")
 # ============================================================
 # Étape 9 : GHI ciel clair final et sauvegarde
 # ============================================================

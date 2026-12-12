@@ -4,17 +4,26 @@ import matplotlib.pyplot as plt
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 #from mesures import nMAE, nRMSE, nMBE, RSquared, NICE
 import sys
+from pathlib import Path
 
-sys.path.insert(0, r"C:\Users\bahrc\MinesParis\UE 14 Terre et Société\Mini projet\UE14-prevision-groupe20\Fonctions")
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "Fonctions"))
 from Fonctions_statistiques import nMAE, nRMSE, nMBE, RSquared, NICE, afficher_statistiques
 
+
+'''
+IMPORTANT :
+
+afin d'appeler une fonction, taper dans le terminal à l'adresse UE14-prevision-groupe20/code :
+python -c "import sys; sys.path.insert(0, r'code\Bahr'); import code_Bahr_Chahine as b; b.[nom_de_la_fonction](b.yr,2)"
+'''
 
 #==================================================================================================
 #import du tableau de données pandas
 
 
 
-df = pd.read_csv('data_Bahr_Chahine.csv', sep=';',low_memory=False).set_index('Date et Heure')
+df = pd.read_csv(REPO_ROOT / "data" / "data_Bahr_Chahine.csv", sep=';',low_memory=False).set_index('Date et Heure')
 df.index = df.index.str.replace("+02:00","",regex=False)
 df.index = df.index.str.replace("T"," ", regex= False)
 
@@ -28,7 +37,8 @@ df=df.dropna() # on nettoies les lignes sans valeurs
 #on filtre les données pour s'interesser à la consommation énergétique des Français sur une période précise
 #ici on essaiera en particulier de prédire la consommation sur le jour du 31 aout 2026
 
-mask= (df['Date']>='2026-08-30')
+df['Date'] = pd.to_datetime(df['Date'], format='%d/%m/%Y')
+mask = df['Date'] >= pd.Timestamp('2026-08-31')
 df31a = df[mask]
 yr=df31a[['Consommation (MW)']]
 #yrr=df[mask][['Date et Heure', 'Consommation (MW)']].set_index('Date et Heure') 
@@ -65,13 +75,29 @@ def graphique(x,y,modele):
 
 #une fonction donnant de nombreuses métriques relatives à un modèle de prévision et utilisant
 #le fichier python Fonctions_statistiques (eventuel besoin de changer le sys.path.insert si utilisé sur un ordi autre)
+import numpy as np
+
+def nRMSE2(x, y):
+    x = np.asarray(x)
+    y = np.asarray(y)
+
+    rmse = np.sqrt(np.mean((x - y)**2))
+    return rmse / np.mean(x)
+
 def statistiques(x,y):
-    print('nRMSE=',nRMSE(x,y))
-    print('nMAE=',nMAE(x,y))
-    print('nMBE=',nMBE(x,y))
-    print('RSquared=',RSquared(x,y))
-    print('NICE=',NICE(x,y,persistence(x,graph=False,stats=False)))
-    print((afficher_statistiques(x,'entrée'),afficher_statistiques(y,'sortie')))
+    x_values=np.asarray(x).reshape(-1)
+    y_values=np.asarray(y).reshape(-1)
+    
+    
+    print('nRMSE=',nRMSE(x_values,y_values))
+    print('nMAE=',nMAE(x_values,y_values))
+    print('nMBE=',nMBE(x_values,y_values))
+    print('RSquared=',RSquared(x_values,y_values))
+    print('NICE=',NICE(x_values,y_values,persistence(x,graph=False,stats=False)))
+    print((afficher_statistiques(x_values,'entrée'),afficher_statistiques(y_values,'sortie')))
+    
+
+
 
 
 #==================================================================================================
@@ -136,7 +162,7 @@ def AR(Y,p,graph=True,stats=True):
     if graph:
         graphique(Y[p:],yp[p:],f"AR({p})")
     if stats:
-        statistiques(Y[p:],yp[p:])
+        statistiques(Y[p:-1],yp[p+1:])
     return yp
 
 #==================================================================================================
@@ -144,6 +170,8 @@ def AR(Y,p,graph=True,stats=True):
 MODELE III - AUTOREGRESSION DIFFERENCIEE
 '''
 #==================================================================================================
+
+print(afficher_statistiques(yr.diff(),'ff'))
 
 #on cherche à nouveau le p optimal pour diffAR(p)
 def minpdiffAR(X,graph=False):
@@ -163,9 +191,9 @@ def diffAR(Y,p,graph=True,stats=True):
     yp=zp+Y.shift(1).to_numpy()[:-1,0]
 
     if graph:
-        graphique(Y[p:],yp[p:],f'diffAR({p})')
+        graphique(Y[p:-1],yp[p:],f'diffAR({p})')
     if stats:
-        statistiques(Y[p:],yp[p:])
+        statistiques(Y[p:-1],yp[p:])
     return yp
 
 
@@ -222,7 +250,7 @@ def ELM(Y,p,L,a=0.001,graph=True,stats=True):
     if graph:
         graphique(Y[p:],yp[p:],f'ELM({p},{L},{a})')
     if stats:
-        statistiques(Y[p:],yp[p:])
+        statistiques(Y[p:-1],yp[p+1:])
     return yp
 
 
@@ -240,6 +268,6 @@ def diffELM(Y,p,L,a=0.001,graph=True,stats=True):
     zp = ELM(z,p,L,a,graph=False,stats=False)
     yp=zp+Y.shift(1).to_numpy()[:-1,0]
     if stats:
-        print(statistiques(Y[p:],yp[p:]))
+        print(statistiques(Y[p:-1],yp[p:]))
     if graph:
         graphique(Y[p:],yp[p:],f'diffELM({p},{L},{a})')
