@@ -1,12 +1,14 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from scipy.optimize import minimize
+from pathlib import Path
 
 
 # ---------------- Paramètres ----------------
-FICHIER_MESURE = "GLO_ajaccio.txt"   
+DOSSIER_SCRIPT = Path(__file__).resolve().parent
+FICHIER_MESURE = DOSSIER_SCRIPT / "GLO_ajaccio.txt"
 ANNEE_VALID = "2005"                 
-FACTEUR_J_CM2_H_TO_W_M2 = 1e4 / 3600
+FACTEUR_J_CM2_H_TO_W_M2 = 1/0.36
 
 PHI = np.deg2rad(41.92)              
 ALTITUDE = 5.0                      
@@ -24,7 +26,7 @@ PARAM = {
     2: dict(a1=0.8445, b1=0.409209, c1=1.288, d1=0.01, e1=1.075, f1=0.01, g1=0.027,
             a4=-1.42, b4=-0.09, c4=-0.01, d4=-0.26, e4=-0.05, f4=-0.01, g4=-0.02, h4=-0.07,
             a5=-0.02, b5=0.385, c5=-0.39, d5=0.374),
-    3: dict(a1=0.2714, b1=0.614, c1=1.181, d1=0.043, e1=1.079, f1=0.008, g1=0.044,  
+    3: dict(a1=0.2714, b1=0.614, c1=1.181, d1=0.043, e1=1.079, f1=0.008, g1=0.044,
             a4=-1.13, b4=-0.06, c4=-0.01, d4=-0.27, e4=-0.04, f4=-0.01, g4=-0.01, h4=-0.09,
             a5=-0.02, b5=0.228, c5=-0.24, d5=0.374),
 }
@@ -66,7 +68,9 @@ fig, ax = plt.subplots(3, 1, figsize=(9, 8))
 ax[0].plot(j, E0_j); ax[0].set_title("Étape 1 : (r0/r)² (sans unité)"); ax[0].set_xlabel("jour")
 ax[1].plot(j, np.rad2deg(delta_j)); ax[1].set_title("Étape 1 : déclinaison (°)"); ax[1].set_xlabel("jour")
 ax[2].plot(i_h, np.rad2deg(omega_1), "o-"); ax[2].set_title("Étape 2 : angle horaire (°)"); ax[2].set_xlabel("heure")
-plt.tight_layout(); plt.savefig("etape1_2.png", dpi=110); plt.close()
+plt.tight_layout()
+plt.savefig("etape1_2.png", dpi=110)
+plt.close()
 
 # ===================================================================
 # Étape 4 : hauteur solaire h (°) sur 8760 heures
@@ -75,8 +79,13 @@ sin_h = np.sin(PHI) * np.sin(delta_h) + np.cos(PHI) * np.cos(delta_h) * np.cos(o
 h_sol = np.rad2deg(np.arcsin(np.clip(sin_h, -1, 1)))
 
 plt.figure(figsize=(10, 4))
-plt.plot(h_sol[:24 * 7]); plt.title("Étape 4 : hauteur solaire, 7 premiers jours (°)")
-plt.xlabel("heure"); plt.ylabel("h (°)"); plt.tight_layout(); plt.savefig("etape4_hauteur.png", dpi=110); plt.close()
+plt.plot(h_sol[:24 * 7])
+plt.title("Étape 4 : hauteur solaire, 7 premiers jours (°)")
+plt.xlabel("heure")
+plt.ylabel("h (°)")
+plt.tight_layout()
+plt.savefig("etape4_hauteur.png", dpi=110)
+plt.close()
 
 # ============================================================
 # Étape 5 : rayonnement hors atmosphère H0 (négatif -> 0)
@@ -84,8 +93,13 @@ plt.xlabel("heure"); plt.ylabel("h (°)"); plt.tight_layout(); plt.savefig("etap
 H0 = np.maximum(E0_h * ESC * sin_h, 0.0)
 
 plt.figure(figsize=(10, 4))
-plt.plot(H0[:24 * 7]); plt.title("Étape 5 : H0, 7 premiers jours (W/m²)")
-plt.xlabel("heure"); plt.ylabel("H0 (W/m²)"); plt.tight_layout(); plt.savefig("etape5_H0.png", dpi=110); plt.close()
+plt.plot(H0[:24 * 7])
+plt.title("Étape 5 : H0, 7 premiers jours (W/m²)")
+plt.xlabel("heure")
+plt.ylabel("H0 (W/m²)")
+plt.tight_layout()
+plt.savefig("etape5_H0.png", dpi=110)
+plt.close()
 
 # ==============================================================
 # Étape 6 : modèle de ciel clair Solis
@@ -112,15 +126,20 @@ def tracer_jour(jour, titre, nom):
     for z in (1,2,3):
         plt.plot(ghi_modele(z, W_INIT, AOD_INIT)[k], "--", label=f"modèle zone {z}")
     plt.plot(mes_valid[k], "k-o", label=f"mesure {ANNEE_VALID}")
-    plt.title(titre); plt.xlabel("heure"); plt.ylabel("GHI (W/m²)")
-    plt.legend(); plt.tight_layout(); plt.savefig(nom, dpi=110); plt.close()
+    plt.title(titre)
+    plt.xlabel("heure")
+    plt.ylabel("GHI (W/m²)")
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(nom, dpi=110)
+    plt.close()
 
 tracer_jour(JOUR_ETE, f"Étape 6 : journée d'été {ANNEE_VALID} (w={W_INIT}, aod={AOD_INIT})", "etape6_ete.png")
 tracer_jour(JOUR_HIVER, f"Étape 6 : journée d'hiver {ANNEE_VALID}", "etape6_hiver.png")
 
-# ============================================================
+# ==============================================================
 # Étape 7 : nMAE annuelle par zone
-# ============================================================
+# ==================================================================
 def nmae(model, mes):
     return 100 *np.mean(np.abs(model - mes))/np.mean(mes)
 
