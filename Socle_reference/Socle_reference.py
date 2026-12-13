@@ -1,18 +1,33 @@
 import pandas as pd
 import numpy as np
+import matplotlib
+matplotlib.use("Agg")  # backend sans fenetre : le script tourne aussi en ligne de commande
 import matplotlib.pyplot as plt
 import datetime
 import math
+from pathlib import Path
 
 
 
-data=pd.read_csv('/Users/malo/WorkMines/UE14/Ajaccio/G_clearsky_alt.csv', sep=";")
+# --- Chemins relatifs au depot (plus de chemins absolus en dur) ---
+# Le script est dans Socle_reference/ ; le ciel clair final (G_clearsky_h.csv,
+# produit par Solis_model/solis_model.py avec zone/w/aod optimaux) et les
+# mesures GHI sont dans Solis_model/.
+DOSSIER_SCRIPT = Path(__file__).resolve().parent
+DOSSIER_PROJET = DOSSIER_SCRIPT.parent
+FICHIER_CIEL_CLAIR = DOSSIER_PROJET / "Solis_model" / "G_clearsky_h.csv"
+FICHIER_GHI = DOSSIER_PROJET / "Solis_model" / "GLO_ajaccio.txt"
+DOSSIER_FIGURES = DOSSIER_PROJET / "Resultats" / "figures" / "GHI"
+DOSSIER_TABLEAUX = DOSSIER_PROJET / "Resultats" / "tableaux"
+DOSSIER_FIGURES.mkdir(parents=True, exist_ok=True)  # cree si absent
+
+data=pd.read_csv(FICHIER_CIEL_CLAIR, sep=";")
 
 G_cs = data["G_clearsky_h(W/m2)"].to_numpy()     #c'est le GHI clear sky avec les paramètres du cours de Cyril Voyant'
 h_sol = data["h_sol(deg)"].to_numpy()
 
 
-data=pd.read_csv('/Users/malo/WorkMines/UE14/Ajaccio/GLO_ajaccio.txt', sep=";")
+data=pd.read_csv(FICHIER_GHI, sep=";")
 
 G_reel= data.iloc[:, 2].to_numpy()/0.36
 G_cs=np.array([G_cs[i%len(G_cs)] for i in range(len(G_reel))])
@@ -54,7 +69,9 @@ plt.figure()
 plt.plot([i for i in range(nb_heures)], CSI_test[-100:-100+nb_heures])
 plt.xlabel('heures')
 plt.ylabel('CSI en Wh/m^2')
-plt.show()
+plt.tight_layout()
+plt.savefig(DOSSIER_FIGURES / 'CSI_test_2007.png', dpi=110)  # figure sauvegardée au lieu de plt.show()
+plt.close()
 ##PACF
 
 
@@ -68,7 +85,9 @@ plt.xlabel("Retard (lag)")
 plt.ylabel("PACF")
 plt.title("PACF du CSI centré")
 plt.grid()
-plt.show()
+plt.tight_layout()
+plt.savefig(DOSSIER_FIGURES / 'PACF_CSI.png', dpi=110)  # figure sauvegardée au lieu de plt.show()
+plt.close()
 #On penche vers p=2
 
 ##AR(p) : apprentissage et erreur
@@ -103,7 +122,9 @@ def prevision_ar(train, data_to_pred, G_cs_to_pred, p, avg, rules=True, h_sol_to
 
         if rules:
             prediction=max(0, prediction)
-            if h_sol_to_pred[t]<3: predicition=0
+            # Règle de nuit : la prévision de l'heure cible t est nulle si le Soleil
+            # est à moins de 3° à l'heure cible (h_sol_to_pred[t] = h(t), cible visée)
+            if h_sol_to_pred[t]<3: prediction=0  # (bug corrige : 'predicition' n'existait pas, la règle ne s'appliquait jamais)
 
         previsions.append(prediction)
     return np.array(previsions)  #renvoie la valeur de GHI prédite sur les données de test, reconstruit avec la moyenne du CSi et le G_cs et avec les règles ou non
@@ -122,7 +143,12 @@ for p in tab_p:
     tab_nRMSE.append(nRMSE(G_reel_valid[p:], prevision_ar(CSI_training_centered,CSI_validation_centered, G_cs_valid, p, avg_CSI_training, rules=True, h_sol_to_pred=h_sol_valid) ))
 plt.figure()
 plt.plot(tab_p, tab_nRMSE)
-plt.show()
+plt.xlabel('ordre p du modèle AR')
+plt.ylabel('RMSE (Wh/m^2) sur validation 2006')
+plt.title('Choix de p : erreur sur la validation')
+plt.tight_layout()
+plt.savefig(DOSSIER_FIGURES / 'choix_p_AR_validation2006.png', dpi=110)  # figure sauvegardée au lieu de plt.show()
+plt.close()
 
 #À priori à nouveau, on prend p=2
 
@@ -139,7 +165,10 @@ plt.plot(reel[100:172], label='GHI réel')
 plt.legend()
 plt.xlabel('heures')
 plt.ylabel('GHI en Wh/m^2')
-plt.show()
+plt.title('AR(2) vs mesure, 3 jours de 2007 (sans règles)')
+plt.tight_layout()
+plt.savefig(DOSSIER_FIGURES / 'AR2_vs_mesure_2007.png', dpi=110)  # figure sauvegardée au lieu de plt.show()
+plt.close()
 
 
 ##Fonctions d'analyse et de prédiction
@@ -214,21 +243,92 @@ def bilan_erreurs(mesures, previsions, previsions_persistance):
 
 
 ##
+# =====================================================================
+# ÉVALUATION PROPRE DU SOCLE (étape 2 du sujet final)
+# - uniquement sur le test 2007 (jamais sur train/validation)
+# - d'abord heures de jour (h >= 3° à l'heure cible), puis toutes les heures
+# - 4 modèles : persistance P, ciel clair CS, smart persistence SP, AR(p)
+# - 6 métriques : nMBE, nMAE, nRMSE, R2, NICE (vs persistance), SS (vs SP)
+# =====================================================================
 
-G_persistance=persistance(G_reel, h_sol)
-G_SP=SP(G_reel, G_cs, h_sol)
-p=2
-G_ar=prevision_ar(CSI_training_centered, CSI_centered, G_cs, p, avg_CSI_training, rules=True, h_sol_to_pred=h_sol)
+# --- Construction des prédictions sur TOUTE la série, puis on sélectionne 2007 ---
+# Convention d'index : une prédiction "pour l'heure t" est stockée à l'indice t.
+N = len(G_reel)
+TE_DEBUT, TE_FIN = 9*8760, 10*8760          # indices 0-based du test 2007
+te = np.arange(TE_DEBUT, TE_FIN)              # heures cibles du test 2007
+jour = h_sol[te] >= 3                         # masque "heures de jour" (h >= 3° à l'heure cible)
+
+# Persistance P(t) = GHI(t-1), CS(t) = GHIcs(t), SP(t) = GHI(t-1) - GHIcs(t-1) + GHIcs(t)
+# persistance() et SP() renvoient des tableaux alignés sur les cibles [1:], d'où le décalage -1
+G_persistance = persistance(G_reel, h_sol)     # G_persistance[t-1] = prédiction pour t
+G_SP = SP(G_reel, G_cs, h_sol)                 # idem
+G_CS = np.where(h_sol < 3, 0.0, G_cs)          # ciel clair seul, règle de nuit appliquée
+
+p = 2                                         # ordre retenu (PACF + validation, cf. figures)
+G_ar = prevision_ar(CSI_training_centered, CSI_centered, G_cs, p, avg_CSI_training,
+                    rules=True, h_sol_to_pred=h_sol)  # G_ar[t-p] = prédiction pour t
+
+# Tableau plein (indice = heure cible), pour un tracé et une sélection faciles
+pred = {
+    "P":  np.concatenate([[0.0], G_persistance]),
+    "CS": G_CS,
+    "SP": np.concatenate([[0.0], G_SP]),
+    "AR": np.concatenate([np.zeros(p), G_ar]),
+}
+mes = G_reel  # mesure associée à chaque heure cible
 
 
-print("Pour la persistance :")
-print(bilan_erreurs(G_reel[1:], G_persistance, G_persistance))
-print("")
-print("Pour la smart persistance :")
-print(bilan_erreurs(G_reel[1:], G_SP, G_persistance))
-print()
-print("Pour le ar(2) :")
-bilan_erreurs(G_reel[p:], G_ar, G_persistance[p-1:])
+def ss(mesures, previsions, previsions_sp):
+    # SS = 1 - RMSE(modele) / RMSE(smart persistence) ; > 0 si meilleur que la SP
+    rmse_modele = np.sqrt(np.mean((previsions - mesures) ** 2))
+    rmse_sp = np.sqrt(np.mean((previsions_sp - mesures) ** 2))
+    return 1 - rmse_modele / rmse_sp
+
+
+def bilan_complet(mesures, previsions, previsions_persistance, previsions_sp):
+    # Ajoute SS au bilan existant (NICE se compare à la persistance simple)
+    b = bilan_erreurs(mesures, previsions, previsions_persistance)
+    b["SS"] = ss(mesures, previsions, previsions_sp)
+    return b
+
+
+# --- Évaluation : test 2007, heures de jour puis toutes les heures ---
+lignes_tableau = []
+for periode, masque in [("jour (h>=3)", jour), ("toutes_heures", np.ones(len(te), dtype=bool))]:
+    m = mes[te[masque]]
+    fp = pred["P"][te[masque]]
+    fsp = pred["SP"][te[masque]]
+    for nom in ["P", "CS", "SP", "AR"]:
+        b = bilan_complet(m, pred[nom][te[masque]], fp, fsp)
+        b["modele"] = nom
+        b["periode"] = periode
+        lignes_tableau.append(b)
+        print(f"[{periode}] {nom} : " + " | ".join(f"{k}={v:.3f}" for k, v in b.items() if k not in ("modele", "periode")))
+
+# --- Tableau sauvegardé (séparateur ';' comme les autres tableaux du dépôt) ---
+import pandas as _pd
+tableau = _pd.DataFrame(lignes_tableau)[["periode", "modele", "nMBE (%)", "nMAE (%)", "nRMSE (%)", "R2", "NICE_sigma", "SS"]]
+tableau.columns = ["periode", "modele", "nMBE_%", "nMAE_%", "nRMSE_%", "R2", "NICE", "SS"]
+fichier_tableau = DOSSIER_TABLEAUX / "Tableau_GHI_socle_2007.csv"
+tableau.to_csv(fichier_tableau, sep=";", index=False)
+print(f"\nTableau du socle enregistré : {fichier_tableau}")
+
+# --- Profils prévisions / mesures sur quelques jours de 2007 (test) ---
+# 3 jours d'été (juillet) et 3 jours d'hiver (janvier) de l'année de test
+for nom_periode, debut_heure in [("ete", 24 * 190), ("hiver", 24 * 10)]:
+    tranche = te[debut_heure:debut_heure + 72]  # 72 h = 3 jours dans le test 2007
+    plt.figure(figsize=(11, 4))
+    plt.plot(tranche - TE_DEBUT, mes[tranche], "k-", label="GHI mesuré")
+    for nom in ["P", "SP", "AR"]:
+        plt.plot(tranche - TE_DEBUT, pred[nom][tranche], label=nom)
+    plt.xlabel("heure dans le test 2007")
+    plt.ylabel("GHI (Wh/m²)")
+    plt.title(f"Profils prévisions vs mesures, 3 jours de {nom_periode} 2007")
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(DOSSIER_FIGURES / f"profils_2007_{nom_periode}.png", dpi=110)
+    plt.close()
+print(f"Figures de profils enregistrées dans {DOSSIER_FIGURES}")
 
 
 
