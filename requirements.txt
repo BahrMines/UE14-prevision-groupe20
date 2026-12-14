@@ -4,3 +4,5 @@ Numpy
 matplotlib.pyplot
 datetime
 math
+scipy
+statsmodels

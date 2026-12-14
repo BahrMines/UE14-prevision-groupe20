@@ -48,6 +48,42 @@ LICENSE DU TRAVAIL :
 
 License MIT
 
+=====================================================================
+PROJET FINAL (sujet final UE14) : prévision à 1 h du GHI à Ajaccio
+=====================================================================
+
+Pour le mini-projet final, le groupe travaille sur la prévision du rayonnement
+solaire global horizontal (GHI) à Ajaccio (fichier fourni GLO_ajaccio.txt,
+1998-2008, 96 360 heures) pour l'EMS d'un smart district, avec le protocole
+du sujet : apprentissage 1998-2005, validation 2006, test 2007 (mesuré une
+seule fois), 2008 inutilisé.
+
+Organisation (même esprit que le travail intermédiaire n°2) :
+- code/final/ : codes du projet final
+  - solis_model.py : étape 1, modèle de ciel clair Solis (zone 2 maritime retenue,
+    w = 0,08 cm, aod = 0,75 optimisés sur 2005) -> G_clearsky_h.csv/.npz
+  - Socle_reference.py : étape 2, socle P / CS / SP / AR(2) sur le CSI
+  - ELM_GHI.py : étape 3, ELM de base (L=50, lambda=0, seed 1)
+  - Evolutions_GHI.py : étape 4, évolutions (6.1 ELM optimisé obligatoire,
+    6.3 différenciation, 6.4 sin/cos, 6.5 GHI brut, 6.6 fenêtre glissante)
+  - données : GLO_ajaccio.txt (Météo-France, J/cm²) et le ciel clair final
+- Fonctions/fonctions_prevision.py : fonctions communes réutilisées par tous
+  les scripts (métriques nMBE/nMAE/nRMSE/R2/NICE/SS, règles, AR, ELM, rolling)
+- Resultats/final/ : figures (figures/) et tableaux (tableaux/) du projet final
+- rapports/final/ : rapport final à rendre (12-15 pages hors annexes)
+
+Lancement : python code/final/solis_model.py, puis Socle_reference.py,
+ELM_GHI.py, Evolutions_GHI.py (Python 3, voir requirements.txt).
+
+Résultats clés (test 2007, heures de jour h >= 3°) :
+- smart persistence : nRMSE 24,1 % ; AR(2) : 22,7 % (SS = +0,06)
+- ELM base : 20,9 % ; ELM optimisé (6.1) : 20,6 % ; ELM + sin/cos (6.4) : 19,3 %
+  (meilleur modèle, conforme au contrôle du sujet ~19,4 %)
+
+Qui a fait quoi : tout le code GHI final a été écrit et relu collectivement par
+le groupe (contribution de chacun visible dans l'onglet Insights -> Contributors
+du dépôt) ; les rôles inter 2 (séries perso) restent dans code/<prenom>/.
+
 
 
 

@@ -5,8 +5,17 @@ from pathlib import Path
 
 
 # ---------------- Paramètres ----------------
+# Tous les fichiers produits (figures, résultats) sont écrits dans le dossier du
+# script, quel que soit le répertoire depuis lequel le script est lancé.
 DOSSIER_SCRIPT = Path(__file__).resolve().parent
 FICHIER_MESURE = DOSSIER_SCRIPT / "GLO_ajaccio.txt"
+FICHIER_SORTIE_CSV = DOSSIER_SCRIPT / "G_clearsky_h.csv"
+FICHIER_SORTIE_NPZ = DOSSIER_SCRIPT / "G_clearsky_h.npz"
+
+
+def figure(nom):
+    # Chemin complet vers la figure, dans le dossier du script
+    return str(DOSSIER_SCRIPT / nom)
 ANNEE_VALID = "2005"                 
 FACTEUR_J_CM2_H_TO_W_M2 = 1/0.36
 
@@ -69,7 +78,7 @@ ax[0].plot(j, E0_j); ax[0].set_title("Étape 1 : (r0/r)² (sans unité)"); ax[0]
 ax[1].plot(j, np.rad2deg(delta_j)); ax[1].set_title("Étape 1 : déclinaison (°)"); ax[1].set_xlabel("jour")
 ax[2].plot(i_h, np.rad2deg(omega_1), "o-"); ax[2].set_title("Étape 2 : angle horaire (°)"); ax[2].set_xlabel("heure")
 plt.tight_layout()
-plt.savefig("etape1_2.png", dpi=110)
+plt.savefig(figure("etape1_2.png"), dpi=110)
 plt.close()
 
 # ===================================================================
@@ -84,7 +93,7 @@ plt.title("Étape 4 : hauteur solaire, 7 premiers jours (°)")
 plt.xlabel("heure")
 plt.ylabel("h (°)")
 plt.tight_layout()
-plt.savefig("etape4_hauteur.png", dpi=110)
+plt.savefig(figure("etape4_hauteur.png"), dpi=110)
 plt.close()
 
 # ============================================================
@@ -98,7 +107,7 @@ plt.title("Étape 5 : H0, 7 premiers jours (W/m²)")
 plt.xlabel("heure")
 plt.ylabel("H0 (W/m²)")
 plt.tight_layout()
-plt.savefig("etape5_H0.png", dpi=110)
+plt.savefig(figure("etape5_H0.png"), dpi=110)
 plt.close()
 
 # ==============================================================
@@ -131,7 +140,7 @@ def tracer_jour(jour, titre, nom):
     plt.ylabel("GHI (W/m²)")
     plt.legend()
     plt.tight_layout()
-    plt.savefig(nom, dpi=110)
+    plt.savefig(figure(nom), dpi=110)
     plt.close()
 
 tracer_jour(JOUR_ETE, f"Étape 6 : journée d'été {ANNEE_VALID} (w={W_INIT}, aod={AOD_INIT})", "etape6_ete.png")
@@ -209,7 +218,7 @@ print(f"Gain vs meilleur séquentiel : {err_seq_best - err_conj:+.3f} points de 
 # Étape 9 : GHI ciel clair final et sauvegarde
 # ============================================================
 G_clearsky_h = ghi_modele(zone_opt, w_opt, aod_opt)
-np.savez("G_clearsky_h.npz", G_clearsky_h=G_clearsky_h, h_sol=h_sol)
-np.savetxt("G_clearsky_h.csv", np.column_stack([G_clearsky_h, h_sol]),
+np.savez(FICHIER_SORTIE_NPZ, G_clearsky_h=G_clearsky_h, h_sol=h_sol)
+np.savetxt(FICHIER_SORTIE_CSV, np.column_stack([G_clearsky_h, h_sol]),
            delimiter=";", header="G_clearsky_h(W/m2);h_sol(deg)", comments="")
 print("Fichiers enregistrés : G_clearsky_h.npz (relecture : np.load) et G_clearsky_h.csv")
