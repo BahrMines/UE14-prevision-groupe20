@@ -1,2 +1,4 @@
 Ce code permet l'évaluation rapide de la performance d'une prédiction selon différentes métriques (nRMSE, nMAE, nMBE, R^2, NICE_SIGMA). Ces fonctions de métriques prennent en argument la série prédite par le modèle, et la série mesurée associée de valeurs réelles.
+
+fonctions_prevision.py : module unique et documenté regroupant toutes les fonctions de prévision réutilisables par tous les scripts (métriques nMBE/nMAE/nRMSE/R2/NICE/SS en %, règles de nuit h<3° et de positivité, persistance et smart persistence, construction de X/y, AR(p), ELM train/predict, fenêtre glissante, chargement des données GHI Ajaccio). Les scripts du sujet final (Socle_reference/ELM_GHI.py, Socle_reference/Evolutions_GHI.py) l'importent via sys.path pour ne rien recoder.
 La fonction afficher_statistiques donne elle la description d'une série temporelle avec les métriques de moyenne, écart-type, kurtosis et skewness. 

@@ -18,7 +18,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from fonctions_GHI import (
+import sys
+from pathlib import Path
+
+# On reutilise les fonctions communes ecrites UNE SEULE FOIS dans Fonctions/
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Fonctions"))
+from fonctions_prevision import (
     I_TRAIN, I_TEST, I_VALID, N_AN,
     charger_donnees, construire_xy, prevision_ar, elm_train, elm_pred,
     appliquer_regles, bilan, DOSSIER_FIGURES, DOSSIER_TABLEAUX,

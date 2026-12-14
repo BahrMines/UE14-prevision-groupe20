@@ -10,15 +10,15 @@ from pathlib import Path
 
 
 # --- Chemins relatifs au depot (plus de chemins absolus en dur) ---
-# Le script est dans Socle_reference/ ; le ciel clair final (G_clearsky_h.csv,
-# produit par Solis_model/solis_model.py avec zone/w/aod optimaux) et les
-# mesures GHI sont dans Solis_model/.
+# Le script est dans code/final/ ; le ciel clair final (G_clearsky_h.csv,
+# produit par solis_model.py avec zone/w/aod optimaux) et les
+# mesures GHI sont dans le meme dossier code/final/.
 DOSSIER_SCRIPT = Path(__file__).resolve().parent
-DOSSIER_PROJET = DOSSIER_SCRIPT.parent
-FICHIER_CIEL_CLAIR = DOSSIER_PROJET / "Solis_model" / "G_clearsky_h.csv"
-FICHIER_GHI = DOSSIER_PROJET / "Solis_model" / "GLO_ajaccio.txt"
-DOSSIER_FIGURES = DOSSIER_PROJET / "Resultats" / "figures" / "GHI"
-DOSSIER_TABLEAUX = DOSSIER_PROJET / "Resultats" / "tableaux"
+DOSSIER_PROJET = DOSSIER_SCRIPT.parent.parent
+FICHIER_CIEL_CLAIR = DOSSIER_SCRIPT / "G_clearsky_h.csv"
+FICHIER_GHI = DOSSIER_SCRIPT / "GLO_ajaccio.txt"
+DOSSIER_FIGURES = DOSSIER_PROJET / "Resultats" / "final" / "figures"
+DOSSIER_TABLEAUX = DOSSIER_PROJET / "Resultats" / "final" / "tableaux"
 DOSSIER_FIGURES.mkdir(parents=True, exist_ok=True)  # cree si absent
 
 data=pd.read_csv(FICHIER_CIEL_CLAIR, sep=";")

@@ -13,7 +13,9 @@ le test 2007 n'est mesure qu'une seule fois, a la fin, pour le modele retenu.
 Toutes les metriques sont calculees sur le test 2007, heures de jour (h >= 3).
 """
 
+import sys
 import time
+from pathlib import Path
 
 import matplotlib
 matplotlib.use("Agg")
@@ -21,7 +23,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from fonctions_GHI import (
+# On reutilise les fonctions communes ecrites UNE SEULE FOIS dans Fonctions/
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "Fonctions"))
+from fonctions_prevision import (
     I_TRAIN, N_AN,
     charger_donnees, construire_xy, elm_train, elm_pred,
     appliquer_regles, bilan, DOSSIER_FIGURES, DOSSIER_TABLEAUX,
